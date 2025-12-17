@@ -81,6 +81,12 @@ The notebook `notebooks/solution.ipynb` assumes that the package has been instal
 
 ---
 
+## Statement of Use of AI
+
+AI tools (including ChatGPT) were used to assist with writing and refining code documentation, including docstrings, to improve clarity and consistency. All code logic, algorithms, modelling choices, and results were developed independently by the author. The use of AI was strictly limited to documentation and did not contribute to the design or implementation of the methods.
+
+---
+
 ## Author
 
 Ziyao Xiong  
