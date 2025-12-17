@@ -56,6 +56,13 @@ This submission uses a local, pip-installable Python package to organise the com
 
 ### Local installation
 
+Clone the repository and navigate to the project root directory:
+
+```bash
+git clone <repository-url>
+cd <repository-name>
+```
+
 From the **repository root directory**, the package can be installed in editable mode using:
 
 ```bash
