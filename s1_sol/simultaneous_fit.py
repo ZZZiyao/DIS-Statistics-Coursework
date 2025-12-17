@@ -344,8 +344,6 @@ def plot_figure_3_1(
         RNG seed for reproducibility. Default is 42.
     n_grid : int, optional
         Number of points on the smooth $E_0$ grid. Default is 300.
-    savepath : str, optional
-        Output path for the PDF figure. Default is "../figs/Figure3.1.pdf".
 
     Returns
     -------

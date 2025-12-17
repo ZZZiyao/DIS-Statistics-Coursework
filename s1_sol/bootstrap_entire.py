@@ -656,6 +656,200 @@ def bootstrap_mean_std(reps: dict) -> dict:
     return {"values": values, "errors": errors}
 
 
+def bootstrap_median_ci(
+    reps: dict,
+    cl: float = 0.68,
+) -> dict:
+    """
+    Compute bootstrap median and percentile-based confidence intervals
+    for each parameter.
+
+    Parameters
+    ----------
+    reps : dict[str, np.ndarray]
+        parameter -> bootstrap samples
+    cl : float, optional
+        confidence level (default: 0.68)
+
+    Returns
+    -------
+    out : dict
+        {
+            "values": {param: median},
+            "errors": {
+                param: {
+                    "low":  median - q_low,
+                    "high": q_high - median,
+                }
+            },
+            "intervals": {
+                param: (q_low, q_high)
+            }
+        }
+    """
+    if not (0.0 < cl < 1.0):
+        raise ValueError("cl must be in (0, 1)")
+
+    alpha = 1.0 - cl
+    q_low = 100.0 * alpha / 2.0
+    q_high = 100.0 * (1.0 - alpha / 2.0)
+
+    values = {}
+    errors = {}
+    intervals = {}
+
+    for p, samples in reps.items():
+        x = np.asarray(samples, dtype=float)
+
+        if x.size < 2:
+            raise ValueError(f"Not enough bootstrap samples for '{p}'")
+
+        med = float(np.median(x))
+        lo, hi = np.percentile(x, [q_low, q_high])
+
+        values[p] = med
+        errors[p] = {
+            "low":  med - lo,
+            "high": hi - med,
+        }
+        intervals[p] = (float(lo), float(hi))
+
+    return {
+        "values": values,
+        "errors": errors,
+        "intervals": intervals,
+    }
+
+
+def plot_bootstrap_hist_with_centrals(
+    reps_list: list[dict],
+    q_labels: list[str],
+    params: tuple[str, ...] = ("a", "b", "c"),
+    cl: float = 0.68,
+    bins: int = 50,
+    individual_fit: dict | None = None,
+    outfile: str | None = None,
+):
+    if len(reps_list) != len(q_labels):
+        raise ValueError("reps_list and q_labels must have the same length")
+
+    nrows = len(params)
+    ncols = len(reps_list)
+
+    fig, axes = plt.subplots(
+        nrows, ncols,
+        figsize=(5.2 * ncols, 3.8 * nrows),
+        constrained_layout=True
+    )
+
+    if nrows == 1:
+        axes = np.array([axes])
+    if ncols == 1:
+        axes = axes.reshape(nrows, 1)
+
+    for j, (reps, qlab) in enumerate(zip(reps_list, q_labels)):
+        mean_out = bootstrap_mean_std(reps)
+        med_out = bootstrap_median_ci(reps, cl=cl)
+
+        for i, p in enumerate(params):
+            ax = axes[i, j]
+            x = np.asarray(reps[p], dtype=float)
+
+            # -------------------------------------------------
+            # Histogram
+            # -------------------------------------------------
+            ax.hist(
+                x,
+                bins=bins,
+                histtype="step",
+                color="0.4",
+                linewidth=1.5
+            )
+
+            # y positions for errorbars
+            ymax = ax.get_ylim()[1]
+            y_mean = 0.90 * ymax
+            y_med = 0.80 * ymax
+
+            # -------------------------------------------------
+            # Individual fit (red vertical line)
+            # -------------------------------------------------
+            if individual_fit is not None:
+                ax.axvline(
+                    individual_fit[p],
+                    color="red",
+                    linewidth=2.2,
+                    label="individual fit"
+                )
+
+            # -------------------------------------------------
+            # Mean ± std (blue)
+            # -------------------------------------------------
+            mu = mean_out["values"][p]
+            sig = mean_out["errors"][p]
+
+            ax.axvline(
+                mu,
+                color="tab:blue",
+                linewidth=2.0,
+                label="bootstrap mean"
+            )
+
+            ax.errorbar(
+                mu,
+                y_mean,
+                xerr=sig,
+                fmt="o",
+                color="tab:blue",
+                capsize=4,
+                markersize=4,
+                label="mean ± std"
+            )
+
+            # -------------------------------------------------
+            # Median + percentile CI (black)
+            # -------------------------------------------------
+            med = med_out["values"][p]
+            lo, hi = med_out["intervals"][p]
+
+            ax.axvline(
+                med,
+                color="black",
+                linestyle="--",
+                linewidth=2.0,
+                label="bootstrap median"
+            )
+
+            ax.errorbar(
+                med,
+                y_med,
+                xerr=np.array([[med - lo], [hi - med]]),
+                fmt="o",
+                color="black",
+                capsize=4,
+                markersize=4,
+                label=f"median {int(cl*100)}% CI"
+            )
+
+            # -------------------------------------------------
+            # Labels
+            # -------------------------------------------------
+            if i == 0:
+                ax.set_title(qlab, fontsize=14)
+            if j == 0:
+                ax.set_ylabel(f"Counts\n{p}", fontsize=12)
+            ax.set_xlabel(p, fontsize=12)
+
+            # Legend only once per column
+            if i == 0:
+                ax.legend(frameon=False, fontsize=10)
+
+    if outfile is not None:
+        fig.savefig(outfile, bbox_inches="tight")
+
+    return fig, axes
+
+
 def plot_parameter_comparison_6(
     results_by_method: dict,
     *,
@@ -779,14 +973,68 @@ def plot_parameter_comparison_6(
     axes[-1].set_xticklabels(tick_labels, rotation=rotation, ha="right")
     axes[-1].set_xlabel("estimation type")
 
-    fig.supylabel("estimate ± 1σ")
+    fig.supylabel("estimate ± error")
     return fig, axes
 
 
-def remap_keys(result, keymap):
+def bootstrap_median_ci_summary(
+    reps: dict,
+    cl: float = 0.68,
+    keymap: dict | None = None,
+) -> dict:
+    """
+    Compute bootstrap median and percentile-based confidence intervals,
+    then return a compact summary with remapped keys and a single
+    representative error per parameter.
+
+    The error is defined as:
+        max(median - lo, hi - median)
+
+    Parameters
+    ----------
+    reps : dict[str, np.ndarray]
+        parameter -> bootstrap samples
+    cl : float, optional
+        confidence level (default: 0.68)
+    keymap : dict, optional
+        mapping from original parameter names to output names
+
+    Returns
+    -------
+    out : dict
+        {
+            "values": {param: median},
+            "errors": {param: error},
+        }
+    """
+    if not (0.0 < cl < 1.0):
+        raise ValueError("cl must be in (0, 1)")
+
+    alpha = 1.0 - cl
+    q_low = 100.0 * alpha / 2.0
+    q_high = 100.0 * (1.0 - alpha / 2.0)
+
+    values = {}
+    errors = {}
+
+    for p, samples in reps.items():
+        x = np.asarray(samples, dtype=float)
+
+        if x.size < 2:
+            raise ValueError(f"Not enough bootstrap samples for '{p}'")
+
+        med = float(np.median(x))
+        lo, hi = np.percentile(x, [q_low, q_high])
+
+        out_key = keymap.get(p, p) if keymap else p
+        err = max(med - lo, hi - med)
+
+        values[out_key] = med
+        errors[out_key] = err
+
     return {
-        "values": {keymap.get(k, k): v for k, v in result["values"].items()},
-        "errors": {keymap.get(k, k): v for k, v in result["errors"].items()},
+        "values": values,
+        "errors": errors,
     }
 
 def make_parameter_table(
@@ -794,17 +1042,23 @@ def make_parameter_table(
     *,
     param_names,
     method_order=None,
+    method_labels=None,
     fmt_value="{:.4f}",
     fmt_error="{:.4f}",
 ) -> pd.DataFrame:
     """
-    Create a table of parameter estimates in the form mean ± std.
+    Create a table of parameter estimates in the form value ± error.
 
-    Returns
-    -------
-    df : pandas.DataFrame
-        rows: methods
-        columns: parameters
+    Parameters
+    ----------
+    results_by_method : dict
+        method -> {"values": ..., "errors": ...}
+    param_names : list[str]
+        parameters to include as columns
+    method_order : list[str], optional
+        order of methods (keys of results_by_method)
+    method_labels : dict, optional
+        mapping from method key to display label
     """
     if method_order is None:
         method_order = list(results_by_method.keys())
@@ -819,6 +1073,13 @@ def make_parameter_table(
             col.append(f"{fmt_value.format(v)} ± {fmt_error.format(e)}")
         table[p] = col
 
-    df = pd.DataFrame(table, index=method_order)
+    # build index labels
+    if method_labels is None:
+        index = method_order
+    else:
+        index = [method_labels.get(m, m) for m in method_order]
+
+    df = pd.DataFrame(table, index=index)
     df.index.name = "method"
+
     return df
