@@ -1,3 +1,5 @@
+"""Dummy functionality of Question2:Inidividual Fits"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,7 +8,10 @@ from typing import Callable, Dict, Tuple, Optional
 import numpy as np
 import matplotlib.pyplot as plt
 from iminuit import Minuit
+from matplotlib.lines import Line2D
 
+
+from s1_sol.simple_estimates import fit_mean,fit_resolution
 
 # =========================================================
 # Core: unbinned Normal NLL
@@ -378,57 +383,59 @@ def plot_figure_2_1(
     # ==================================================
     # Left panel: per-E0 residuals + fits (colour encodes E0)
     # ==================================================
-    from matplotlib.lines import Line2D
 
-    cmap = plt.get_cmap("tab10")
+    colors = plt.get_cmap("tab10").colors  # list of RGB tuples
+
     handles: list[Line2D] = []
+
+    # --- key change: shared bin edges for all E0 groups ---
+    r_all_left = E - E0
+    edges_shared = np.histogram_bin_edges(r_all_left, bins=bins)
 
     for i, e0 in enumerate(unique_E0):
         mask = (E0 == e0)
         r = E[mask] - e0
-        color = cmap(i % 10)
+        color = tuple(map(float, colors[i % 10]))  # 强制变成 python tuple (r,g,b)
 
-        # Data: step histogram (counts)
-        _, edges, _ = ax[0].hist(
+        ax[0].hist(
             r,
-            bins=bins,
+            bins=edges_shared,
             density=False,
-            histtype="step",
-            linewidth=1.0,
+            histtype="bar",
             color=color,
-            alpha=0.9,
-        )
+            alpha=0.28,
+            edgecolor="none",   # 先别画边框，避免 Matplotlib 对 edgecolor 挑刺
+            linewidth=0.0,
+)
 
         # Fit parameters come from the fit of E, shifted into residual space
         res = fit_results[float(e0)]
         mu_r = res.mu_hat - e0
         sigma = res.sigma_hat
 
-        # Smooth grid for the curve (match the histogram range for this group)
-        r_grid = np.linspace(edges[0], edges[-1], 400)
+        # Smooth grid for the curve (match shared histogram range)
+        r_grid = np.linspace(edges_shared[0], edges_shared[-1], 400)
 
         # Convert density -> expected counts per bin
         N = len(r)
-        binw = edges[1] - edges[0]
+        binw = edges_shared[1] - edges_shared[0]
         y_fit = _normal_pdf(r_grid, mu_r, sigma) * N * binw
 
         ax[0].plot(
             r_grid,
             y_fit,
-            lw=1.2,
+            lw=1.3,
             color=color,
             linestyle="-",
         )
 
-        # Legend entry (one per E0)
-        handles.append(
-            Line2D([0], [0], color=color, lw=2, label=fr"$E_0={e0:.0f}$")
-        )
+        handles.append(Line2D([0], [0], color=color, lw=2, label=fr"$E_0={e0:.0f}$"))
 
     ax[0].set_xlabel(r"$E - E_0$")
     ax[0].set_ylabel("Counts")
     ax[0].set_title(r"Residual distributions per $E_0$")
     ax[0].legend(handles=handles, fontsize=8, ncol=2, frameon=False)
+
 
 
     # ==================================================
@@ -565,7 +572,6 @@ def plot_individual_mle_stats(
     return fig, axes
 
 
-from s1_sol.simple_estimates import fit_mean,fit_resolution
 def fit_trends_from_individual_fits(
     E0_vals: np.ndarray,
     indiv_results: dict,

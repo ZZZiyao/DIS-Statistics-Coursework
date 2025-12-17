@@ -1,9 +1,15 @@
+"""Dummy functionality of Question4:Bootstrap Entire Sample"""
+
 from __future__ import annotations
-
 from typing import Dict, Tuple, Optional,Sequence
-
 import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+
+
+
 # ----------------------------
 # Q1 imports
 # ----------------------------
@@ -22,6 +28,12 @@ from s1_sol.individual_fits import (
     fit_trends_from_individual_fits,
 )
 
+
+
+# ----------------------------
+# Q3 imports
+# ----------------------------
+from s1_sol.simultaneous_fit import fit_simultaneous_unbinned
 
 # =========================================================
 # Bootstrap indices
@@ -216,11 +228,6 @@ def bootstrap_simple_fit(
     reps = {k: np.asarray(out_lists[k], dtype=float) for k in out_lists}
     return reps, summary
 
-
-
-from typing import Dict, Tuple, Optional
-import numpy as np
-
 # =========================================================
 # Q2: one-fit on arrays (individual MLE per E0 + trends) + diagnostics
 # =========================================================
@@ -404,7 +411,6 @@ def bootstrap_individual_fit(
     reps = {k: np.asarray(out_lists[k], dtype=float) for k in out_lists}
     return reps, summary
 
-from s1_sol.simultaneous_fit import fit_simultaneous_unbinned
 
 
 def bootstrap_simultaneous_fit(
@@ -782,11 +788,6 @@ def remap_keys(result, keymap):
         "values": {keymap.get(k, k): v for k, v in result["values"].items()},
         "errors": {keymap.get(k, k): v for k, v in result["errors"].items()},
     }
-
-
-import pandas as pd
-
-import pandas as pd
 
 def make_parameter_table(
     results_by_method: dict,

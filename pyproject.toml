@@ -9,11 +9,15 @@ description = "Solution for the S1 coursework 2025/26"
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [
-    { name = "Your Name", email = "crsid@cam.ac.uk" }
+    { name = "Ziyao Xiong", email = "zx342@cam.ac.uk" }
 ]
 dependencies = [
-    "numpy",   # put your requirements here
+    "numpy",
+    "matplotlib",
+    "pandas",
+    "iminuit",
 ]
+
 requires-python = ">=3.9"
 
 [tool.setuptools]

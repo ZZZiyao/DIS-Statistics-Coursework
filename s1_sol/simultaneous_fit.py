@@ -1,3 +1,5 @@
+"""Dummy functionality of Question3:Simultaneous Fit"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,6 +8,9 @@ from typing import Dict, Tuple, Optional
 import numpy as np
 from iminuit import Minuit
 import matplotlib.pyplot as plt
+
+from s1_sol.simple_estimates import plot_percentile_band,plot_std_band,bootstrap_curves
+
 
 # =========================================================
 # Global response models
@@ -293,7 +298,6 @@ def fit_simultaneous_unbinned(
 
 
 
-from s1_sol.simple_estimates import plot_percentile_band,plot_std_band,bootstrap_curves
 
 def plot_figure_3_1(
     E0: np.ndarray,
